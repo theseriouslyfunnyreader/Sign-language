@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEURAL//LINK: SIGNAL SHIFT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- p5.js & MediaPipe Hands -->
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous" defer></script>
+  <!-- App Modules -->
+  <script src="js/signs.js" defer></script>
+  <script src="js/handGuide.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/camera.js" defer></script>
+  <script src="js/effects.js" defer></script>
+  <script src="js/game.js" defer></script>
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- Top Navigation / Status Bar -->
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <span class="brand-tag">SYS.04</span>
+      <h1>NEURAL//LINK: <span class="accent-magenta">SIGNAL SHIFT</span></h1>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="status-pill" id="camera-status-pill" role="status" aria-live="polite">
+        <span class="status-dot" id="camera-status-dot"></span>
+        <span id="camera-status-text">CAMERA: STANDBY</span>
+      </div>
+
+      <button type="button" id="btn-toggle-camera" class="btn btn-sm btn-outline" aria-label="Stop or restart camera" hidden>
+        STOP CAM
+      </button>
+
+      <button type="button" id="btn-mute" class="btn btn-sm btn-outline" aria-pressed="false" aria-label="Mute or unmute audio">
+        AUDIO: ON
+      </button>
+    </div>
+  </header>
+
+  <main id="app" class="app-shell">
+    <!-- START SCREEN -->
+    <section id="screen-start" class="screen active" aria-labelledby="start-title">
+      <div class="panel hero-panel">
+        <p class="eyebrow">ASL STATIC HANDSHAPE PRACTICE // PROTOTYPE</p>
+        <h2 id="start-title" class="hero-title">CALIBRATE YOUR SIGNAL.<br />MASTER THE <span class="accent-cyan">HANDSHAPES</span>.</h2>
+        <p class="hero-desc">
+          Practice a curated set of static <strong>American Sign Language (ASL)</strong> fingerspelling and number handshapes
+          using real-time browser hand tracking. Match target signs to trigger neon effects, build combos, and sharpen muscle memory.
+        </p>
+
+        <div class="info-callout" role="note">
+          <strong>Scope &amp; Privacy:</strong> This is a static handshape practice prototype—not a full sign-language translator.
+          Sign languages have their own grammar, regional variation, movement, and facial expressions.
+          All webcam frames are processed locally in your browser; nothing is recorded, uploaded, or stored.
+        </div>
+
+        <div class="mode-grid" role="group" aria-label="Game Mode Selection">
+          <button type="button" id="btn-start-timed" class="btn btn-primary btn-lg">
+            <span class="btn-title">TIMED RUN</span>
+            <span class="btn-sub">8 rounds • Combo multiplier • High score</span>
+          </button>
+          <button type="button" id="btn-start-practice" class="btn btn-secondary btn-lg">
+            <span class="btn-title">UNTIMED PRACTICE</span>
+            <span class="btn-sub">No timer • Learn at your own pace</span>
+          </button>
+          <button type="button" id="btn-start-hard" class="btn btn-secondary btn-lg">
+            <span class="btn-title">HARD: 2-HAND COMBO</span>
+            <span class="btn-sub">Both hands active at once • 2x points</span>
+          </button>
+          <button type="button" id="btn-start-nocam" class="btn btn-outline btn-lg">
+            <span class="btn-title">NO-CAMERA STUDY</span>
+            <span class="btn-sub">Browse signs, visual guides &amp; hints</span>
+          </button>
+        </div>
+
+        <div class="records-strip" aria-label="Local High Scores">
+          <div class="record-item">
+            <span class="record-label">HIGH SCORE</span>
+            <span class="record-value" id="start-high-score">0</span>
+          </div>
+          <div class="record-item">
+            <span class="record-label">MAX COMBO</span>
+            <span class="record-value" id="start-max-combo">0</span>
+          </div>
+          <div class="record-item">
+            <span class="record-label">BEST ACCURACY</span>
+            <span class="record-value" id="start-best-accuracy">0%</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALIBRATION SCREEN -->
+    <section id="screen-calibration" class="screen" aria-labelledby="calib-title" hidden>
+      <div class="panel calib-panel">
+        <div class="panel-header">
+          <p class="eyebrow">STEP 01 // SENSOR INITIALIZATION</p>
+          <h2 id="calib-title">CAMERA &amp; HAND CALIBRATION</h2>
+        </div>
+
+        <p class="calib-desc">
+          Camera access is only requested when you click <strong>Enable Camera</strong> below.
+          Position one or two hands in front of your webcam with good lighting until landmarks lock on.
+        </p>
+
+        <div class="calib-stage">
+          <div class="video-frame">
+            <video id="webcam-video" playsinline muted autoplay aria-label="Webcam preview"></video>
+            <canvas id="calib-overlay" aria-hidden="true"></canvas>
+            <div id="calib-placeholder" class="video-placeholder">
+              <p>CAMERA STANDBY</p>
+              <span>Click "Enable Camera" to begin local hand tracking</span>
+            </div>
+          </div>
+
+          <div class="calib-checklist">
+            <h3>CALIBRATION STATUS</h3>
+            <ul class="check-list">
+              <li id="chk-cam" class="chk-item">
+                <span class="chk-icon" aria-hidden="true">[ ]</span>
+                <span>Webcam stream active</span>
+              </li>
+              <li id="chk-model" class="chk-item">
+                <span class="chk-icon" aria-hidden="true">[ ]</span>
+                <span>MediaPipe Hands model loaded</span>
+              </li>
+              <li id="chk-hand" class="chk-item">
+                <span class="chk-icon" aria-hidden="true">[ ]</span>
+                <span>Hand landmarks detected (21 points)</span>
+              </li>
+            </ul>
+
+            <div id="calib-error" class="error-banner" role="alert" hidden></div>
+
+            <div class="calib-actions">
+              <button type="button" id="btn-enable-camera" class="btn btn-primary">ENABLE CAMERA</button>
+              <button type="button" id="btn-begin-session" class="btn btn-secondary" disabled>START SESSION</button>
+              <button type="button" id="btn-calib-nocam" class="btn btn-outline">CONTINUE WITHOUT CAMERA</button>
+              <button type="button" id="btn-calib-back" class="btn btn-ghost">BACK</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMEPLAY / PRACTICE SCREEN -->
+    <section id="screen-game" class="screen" aria-labelledby="target-sign-title" hidden>
+      <div class="game-layout">
+        <!-- Left: Camera + p5.js Effects Stage -->
+        <div class="stage-column">
+          <div class="stage-container" id="stage-container">
+            <video id="game-video" playsinline muted autoplay aria-hidden="true"></video>
+            <div id="p5-canvas-host" aria-label="Interactive neon hand tracking canvas"></div>
+
+            <!-- Floating Feedback Banner -->
+            <div id="recognition-feedback" class="feedback-banner" role="status" aria-live="polite">
+              <span id="feedback-badge" class="feedback-badge">READY</span>
+              <span id="feedback-text">Show the target handshape to the camera</span>
+            </div>
+
+            <!-- Camera Error / Lost Tracking Overlay -->
+            <div id="stage-alert" class="stage-alert" role="alert" hidden>
+              <p id="stage-alert-msg"></p>
+              <button type="button" id="btn-stage-retry-cam" class="btn btn-sm btn-primary">RESTART CAMERA</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: HUD & Target Sign Guide -->
+        <aside class="hud-column" aria-label="Game HUD and Sign Guide">
+          <!-- Telemetry HUD -->
+          <div class="panel hud-panel">
+            <div class="hud-grid">
+              <div class="hud-stat">
+                <span class="hud-label">SCORE</span>
+                <span class="hud-value accent-cyan" id="hud-score">0</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-label">COMBO</span>
+                <span class="hud-value accent-magenta" id="hud-combo">0x</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-label">MULTIPLIER</span>
+                <span class="hud-value" id="hud-multiplier">1.0x</span>
+              </div>
+              <div class="hud-stat">
+                <span class="hud-label">ROUND</span>
+                <span class="hud-value" id="hud-round">1 / 8</span>
+              </div>
+            </div>
+
+            <div class="progress-wrap" aria-label="Round progress">
+              <div class="progress-bar" id="hud-progress-bar" style="width: 12.5%"></div>
+            </div>
+            <div class="hud-subrow">
+              <span id="hud-mode-label">MODE: TIMED</span>
+              <span id="hud-timer" aria-live="off">TIME: --</span>
+            </div>
+          </div>
+
+          <!-- Target Sign Card -->
+          <div class="panel target-panel">
+            <div class="target-header">
+              <span class="eyebrow" id="target-category">ASL FINGERSPELLING</span>
+              <span class="hand-badge" id="target-hand-badge">RIGHT HAND</span>
+              <span class="confidence-readout" id="hud-confidence">CONF: 0%</span>
+            </div>
+
+            <div class="target-main">
+              <div class="sign-visual" id="target-visual" aria-hidden="true"></div>
+              <div class="target-info">
+                <h2 id="target-sign-title" class="target-title">A</h2>
+                <p id="target-sign-subtitle" class="target-subtitle">Letter A</p>
+                <p id="target-sign-hint" class="target-hint">
+                  Make a fist with your thumb resting against the side of your index finger.
+                </p>
+              </div>
+            </div>
+
+            <div class="cooldown-note" id="cooldown-note" hidden>
+              Reset your hand or wait a moment before next attempt.
+            </div>
+
+            <div class="target-actions">
+              <button type="button" id="btn-retry-round" class="btn btn-outline btn-sm">RETRY</button>
+              <button type="button" id="btn-skip-round" class="btn btn-outline btn-sm">SKIP SIGN</button>
+              <button type="button" id="btn-nocam-mark" class="btn btn-secondary btn-sm" hidden>MARK PRACTICED</button>
+              <button type="button" id="btn-end-session" class="btn btn-ghost btn-sm">END</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- RESULTS SCREEN -->
+    <section id="screen-results" class="screen" aria-labelledby="results-title" hidden>
+      <div class="panel results-panel">
+        <p class="eyebrow">SESSION COMPLETE // TELEMETRY SUMMARY</p>
+        <h2 id="results-title" class="hero-title">SIGNAL <span class="accent-cyan">SYNCHRONIZED</span></h2>
+
+        <div class="results-grid">
+          <div class="result-card">
+            <span class="result-label">FINAL SCORE</span>
+            <span class="result-value accent-cyan" id="res-score">0</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">PRACTICE ACCURACY</span>
+            <span class="result-value" id="res-accuracy">0%</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">HIGH SCORE</span>
+            <span class="result-value accent-magenta" id="res-high-score">0</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">MAX COMBO</span>
+            <span class="result-value" id="res-max-combo">0</span>
+          </div>
+        </div>
+
+        <div class="results-actions">
+          <button type="button" id="btn-play-again" class="btn btn-primary btn-lg">PLAY AGAIN</button>
+          <button type="button" id="btn-results-home" class="btn btn-outline btn-lg">MAIN MENU</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>NEURAL//LINK: SIGNAL SHIFT • Local Browser Processing • ASL Static Handshape Set</span>
+  </footer>
+</body>
+</html>
