@@ -7,17 +7,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
   <!-- p5.js & MediaPipe Hands -->
   <script src="https://cdn.jsdelivr.net/npm/p5@1.9.4/lib/p5.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous" defer></script>
   <!-- App Modules -->
-  <script src="js/signs.js" defer></script>
-  <script src="js/handGuide.js" defer></script>
-  <script src="js/audio.js" defer></script>
-  <script src="js/camera.js" defer></script>
-  <script src="js/effects.js" defer></script>
-  <script src="js/game.js" defer></script>
+  <script src="js/signs.js?v=2" defer></script>
+  <script src="js/handGuide.js?v=2" defer></script>
+  <script src="js/audio.js?v=2" defer></script>
+  <script src="js/camera.js?v=2" defer></script>
+  <script src="js/effects.js?v=2" defer></script>
+  <script src="js/game.js?v=2" defer></script>
 </head>
 <body>
   <div class="scanlines" aria-hidden="true"></div>
@@ -64,8 +64,8 @@
 
         <div class="mode-grid" role="group" aria-label="Game Mode Selection">
           <button type="button" id="btn-start-timed" class="btn btn-primary btn-lg">
-            <span class="btn-title">TIMED RUN</span>
-            <span class="btn-sub">8 rounds • Combo multiplier • High score</span>
+            <span class="btn-title">30s CHALLENGE</span>
+            <span class="btn-sub">30-second timer • 3 lives • Combo multiplier</span>
           </button>
           <button type="button" id="btn-start-practice" class="btn btn-secondary btn-lg">
             <span class="btn-title">UNTIMED PRACTICE</span>
@@ -201,8 +201,13 @@
               <div class="progress-bar" id="hud-progress-bar" style="width: 12.5%"></div>
             </div>
             <div class="hud-subrow">
-              <span id="hud-mode-label">MODE: TIMED</span>
-              <span id="hud-timer" aria-live="off">TIME: --</span>
+              <span id="hud-mode-label">MODE: 30S CHALLENGE</span>
+              <div class="lives-row" id="hud-lives" aria-label="Lives remaining">
+                <span class="life-icon" aria-hidden="true">♥</span>
+                <span class="life-icon" aria-hidden="true">♥</span>
+                <span class="life-icon" aria-hidden="true">♥</span>
+              </div>
+              <span id="hud-timer" class="hud-timer-pill" aria-live="polite">30s</span>
             </div>
           </div>
 
@@ -240,6 +245,37 @@
       </div>
     </section>
 
+    <!-- NO-CAMERA STUDY TABLE SCREEN -->
+    <section id="screen-study" class="screen" aria-labelledby="study-title" hidden>
+      <div class="panel study-panel">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">ASL REFERENCE // NO-CAMERA STUDY</p>
+            <h2 id="study-title">SIGN LANGUAGE STUDY TABLE</h2>
+          </div>
+          <button type="button" id="btn-study-back" class="btn btn-outline btn-sm">BACK TO MENU</button>
+        </div>
+
+        <p class="calib-desc">
+          Review every ASL letter, number, and expression in the set—including which hand to use, what it means, and how to form it.
+        </p>
+
+        <div class="study-table-wrap">
+          <table class="study-table">
+            <thead>
+              <tr>
+                <th scope="col">MEANING</th>
+                <th scope="col">HAND SIGNAL</th>
+                <th scope="col">HAND</th>
+                <th scope="col">HOW TO FORM IT</th>
+              </tr>
+            </thead>
+            <tbody id="study-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- RESULTS SCREEN -->
     <section id="screen-results" class="screen" aria-labelledby="results-title" hidden>
       <div class="panel results-panel">
@@ -260,7 +296,7 @@
             <span class="result-value accent-magenta" id="res-high-score">0</span>
           </div>
           <div class="result-card">
-            <span class="result-label">MAX COMBO</span>
+            <span class="result-label">BEST COMBO (ALL-TIME)</span>
             <span class="result-value" id="res-max-combo">0</span>
           </div>
         </div>

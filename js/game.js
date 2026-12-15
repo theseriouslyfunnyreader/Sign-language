@@ -5,12 +5,14 @@
   "use strict";
 
   const STORAGE_KEY = "neural_link_signal_shift_v1";
-  const ROUND_TIME_SEC = 45;
+  const ROUND_TIME_SEC = 30;
+  const MAX_LIVES = 3;
 
   const screens = {
     start: document.getElementById("screen-start"),
     calibration: document.getElementById("screen-calibration"),
     game: document.getElementById("screen-game"),
+    study: document.getElementById("screen-study"),
     results: document.getElementById("screen-results")
   };
 
@@ -45,6 +47,7 @@
     hudRound: document.getElementById("hud-round"),
     hudProgress: document.getElementById("hud-progress-bar"),
     hudModeLabel: document.getElementById("hud-mode-label"),
+    hudLives: document.getElementById("hud-lives"),
     hudTimer: document.getElementById("hud-timer"),
     hudConfidence: document.getElementById("hud-confidence"),
 
@@ -60,7 +63,8 @@
     resScore: document.getElementById("res-score"),
     resAcc: document.getElementById("res-accuracy"),
     resHighScore: document.getElementById("res-high-score"),
-    resMaxCombo: document.getElementById("res-max-combo")
+    resMaxCombo: document.getElementById("res-max-combo"),
+    studyTableBody: document.getElementById("study-table-body")
   };
 
   const gameState = {
@@ -73,6 +77,7 @@
     maxCombo: 0,
     completedCount: 0,
     attemptsCount: 0,
+    lives: MAX_LIVES,
     cooldownUntil: 0,
     requireHandReset: false,
     holdFrames: 0,
@@ -150,8 +155,25 @@
     els.hudMultiplier.textContent = `${mult}x`;
     els.hudRound.textContent = `${Math.min(gameState.roundIndex + 1, total)} / ${total}`;
     els.hudProgress.style.width = `${((gameState.roundIndex + 1) / total) * 100}%`;
-    els.hudModeLabel.textContent = `MODE: ${gameState.mode.toUpperCase()}`;
-    els.hudTimer.textContent = gameState.mode === "timed" ? `TIME: ${gameState.timerSec}s` : "TIME: UNTIMED";
+    els.hudModeLabel.textContent = `MODE: ${gameState.mode === "timed" ? "30S CHALLENGE" : gameState.mode.toUpperCase()}`;
+
+    const showLives = gameState.mode === "timed" || gameState.mode === "hard";
+    els.hudLives.hidden = !showLives;
+    if (showLives) {
+      els.hudLives.setAttribute("aria-label", `${gameState.lives} of ${MAX_LIVES} lives remaining`);
+      const icons = els.hudLives.querySelectorAll(".life-icon");
+      icons.forEach((icon, idx) => {
+        icon.classList.toggle("lost", idx >= gameState.lives);
+      });
+    }
+
+    if (gameState.mode === "timed") {
+      els.hudTimer.textContent = `${gameState.timerSec}s`;
+      els.hudTimer.classList.toggle("urgent", gameState.timerSec <= 10);
+    } else {
+      els.hudTimer.textContent = "UNTIMED";
+      els.hudTimer.classList.remove("urgent");
+    }
   }
 
   function renderCurrentSign() {
@@ -200,6 +222,7 @@
     gameState.maxCombo = 0;
     gameState.completedCount = 0;
     gameState.attemptsCount = 0;
+    gameState.lives = MAX_LIVES;
     gameState.cooldownUntil = 0;
     gameState.requireHandReset = false;
 
@@ -262,6 +285,11 @@
     const points = Math.round(100 * mult);
     gameState.score += points;
 
+    // Trigger quick scale-up animation on score increase
+    els.hudScore.classList.remove("score-pop");
+    void els.hudScore.offsetWidth;
+    els.hudScore.classList.add("score-pop");
+
     const center = handLandmarks ? handLandmarks[9] : { x: 0.5, y: 0.5 };
     global.SignalEffects.triggerSuccessBurst(center.x, center.y);
     global.SignalAudio.playSuccess(gameState.combo);
@@ -280,6 +308,15 @@
     global.SignalAudio.playError();
     gameState.combo = 0;
     gameState.attemptsCount += 1;
+    if (gameState.mode === "timed" || gameState.mode === "hard") {
+      gameState.lives -= 1;
+      updateHud();
+      if (gameState.lives <= 0) {
+        setFeedback("GAME OVER", "Out of lives!", "warn");
+        finishGame();
+        return;
+      }
+    }
     setFeedback(timedOut ? "TIME UP" : "SKIPPED", "Combo reset. Moving to next sign.", "warn");
     advanceRound();
   }
@@ -455,6 +492,26 @@
     }
   });
 
+  function openStudyTable() {
+    els.studyTableBody.innerHTML = "";
+    for (const sign of global.SignalSigns.SIGNS) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>
+          <span class="study-sign-label">${sign.label}</span>
+          <div class="study-meaning">${sign.subtitle}</div>
+        </td>
+        <td><div class="sign-visual"></div></td>
+        <td><span class="hand-badge">${(sign.hand || "Right").toUpperCase()} HAND</span></td>
+        <td><div class="study-hint">${sign.hint}</div></td>
+      `;
+      const visualDiv = tr.querySelector(".sign-visual");
+      global.SignalHandGuide.renderSignGuide(visualDiv, sign);
+      els.studyTableBody.appendChild(tr);
+    }
+    showScreen("study");
+  }
+
   // UI Event Bindings
   document.getElementById("btn-start-timed").addEventListener("click", () => {
     global.SignalAudio.ensureContext();
@@ -480,7 +537,7 @@
   document.getElementById("btn-start-nocam").addEventListener("click", () => {
     global.SignalAudio.ensureContext();
     global.SignalAudio.playClick();
-    beginGame("nocam");
+    openStudyTable();
   });
 
   els.btnEnableCam.addEventListener("click", async () => {
@@ -501,7 +558,12 @@
 
   document.getElementById("btn-calib-nocam").addEventListener("click", () => {
     global.SignalCamera.stopCamera();
-    beginGame("nocam");
+    openStudyTable();
+  });
+
+  document.getElementById("btn-study-back").addEventListener("click", () => {
+    global.SignalAudio.playClick();
+    showScreen("start");
   });
 
   document.getElementById("btn-calib-back").addEventListener("click", () => {

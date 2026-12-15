@@ -10,15 +10,96 @@
 
   function drawArticulatedHand(ctx, w, h, sign, t, handSide) {
     ctx.save();
-    ctx.translate(w / 2, h * 0.78);
+    const angleRad = ((sign.viewAngle || 0) * Math.PI) / 180;
+    if (angleRad !== 0) {
+      ctx.translate(w / 2, h * 0.5);
+      ctx.rotate(angleRad);
+      ctx.translate(0, h * 0.12);
+    } else {
+      ctx.translate(w / 2, h * 0.78);
+    }
     if (handSide === "Left") {
       ctx.scale(-1, 1);
     }
 
+    // Special side-profile C-shape hand rendering
+    if (sign.curvedC) {
+      // Side-profile palm & back of hand
+      ctx.fillStyle = "#111c33";
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-16, -24, 18, 30, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wrist
+      ctx.fillStyle = "#0b1222";
+      ctx.strokeStyle = "#4b6294";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-14, 6, 16, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Curved upper fingers (side profile)
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 7.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-8, -22);
+      ctx.quadraticCurveTo(4, -44, 22, -28);
+      ctx.stroke();
+
+      // Curved lower thumb (side profile)
+      ctx.beginPath();
+      ctx.moveTo(-4, -2);
+      ctx.quadraticCurveTo(8, 8, 20, -4);
+      ctx.stroke();
+
+      ctx.restore();
+      ctx.fillStyle = "#9eb0cc";
+      ctx.font = "bold 10px monospace";
+      ctx.fillText(handSide === "Left" ? "L-POV" : "R-POV", 6, h - 6);
+      return;
+    }
+
     const fingers = sign.fingers || { thumb: "curled", index: "curled", middle: "curled", ring: "curled", pinky: "curled" };
-    // Smooth 0..1 easing loop: 0 = relaxed open, 1 = target sign
-    const phase = 0.5 - 0.5 * Math.cos(t * Math.PI * 2);
-    const ease = Math.min(1, Math.max(0, (phase - 0.1) / 0.75));
+    // Always show the exact handshape; motion signs (J, Z) translate along their path instead of curling/uncurling
+    const ease = 1;
+
+    if (sign.motion === "J") {
+      // Trace a J curve: down, then curve left & up
+      let jx = 0;
+      let jy = 0;
+      if (t < 0.5) {
+        const p = t / 0.5;
+        jy = p * 16;
+      } else {
+        const p = (t - 0.5) / 0.5;
+        jx = -Math.sin(p * Math.PI * 0.5) * 16;
+        jy = 16 - Math.sin(p * Math.PI * 0.5) * 8;
+      }
+      ctx.translate(jx, jy - 6);
+    } else if (sign.motion === "Z") {
+      // Trace a Z path: across right, diagonal down-left, across right
+      let zx = 0;
+      let zy = 0;
+      if (t < 0.33) {
+        const p = t / 0.33;
+        zx = -12 + p * 24;
+        zy = -10;
+      } else if (t < 0.66) {
+        const p = (t - 0.33) / 0.33;
+        zx = 12 - p * 24;
+        zy = -10 + p * 20;
+      } else {
+        const p = (t - 0.66) / 0.34;
+        zx = -12 + p * 24;
+        zy = 10;
+      }
+      ctx.translate(zx, zy);
+    }
 
     // Palm
     ctx.fillStyle = "#111c33";
@@ -54,31 +135,41 @@
       ctx.translate(f.x, -34);
       ctx.rotate(angle);
 
-      const seg1 = f.len * 0.52 * (1 - curlAmount * 0.55);
-      const seg2 = f.len * 0.48 * (1 - curlAmount * 0.75);
+      if (isExt || ease < 0.5) {
+        const seg1 = f.len * 0.52 * (1 - curlAmount * 0.55);
+        const seg2 = f.len * 0.48 * (1 - curlAmount * 0.75);
 
-      ctx.strokeStyle = isExt ? "#00f0ff" : "#516999";
-      ctx.fillStyle = isExt ? "#00f0ff" : "#1b2947";
-      ctx.lineWidth = 7.5;
-      ctx.lineCap = "round";
+        ctx.strokeStyle = isExt ? "#00f0ff" : "#516999";
+        ctx.lineWidth = 7.5;
+        ctx.lineCap = "round";
 
-      // Proximal segment
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -seg1);
-      ctx.stroke();
+        // Proximal segment
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -seg1);
+        ctx.stroke();
 
-      // Distal segment
-      ctx.beginPath();
-      ctx.moveTo(0, -seg1);
-      ctx.lineTo(0, -(seg1 + seg2));
-      ctx.stroke();
+        // Distal segment
+        ctx.beginPath();
+        ctx.moveTo(0, -seg1);
+        ctx.lineTo(0, -(seg1 + seg2));
+        ctx.stroke();
 
-      // Knuckle highlight
-      ctx.fillStyle = "#e6f7ff";
-      ctx.beginPath();
-      ctx.arc(0, -seg1, 2.2, 0, Math.PI * 2);
-      ctx.fill();
+        // Knuckle highlight
+        ctx.fillStyle = "#e6f7ff";
+        ctx.beginPath();
+        ctx.arc(0, -seg1, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Clearly folded down into the palm
+        ctx.fillStyle = "#1b2947";
+        ctx.strokeStyle = "#516999";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-4.2, -3, 8.4, 15, 4);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       ctx.restore();
     }
@@ -104,11 +195,35 @@
     ctx.fillStyle = "#9eb0cc";
     ctx.font = "bold 10px monospace";
     ctx.fillText(handSide === "Left" ? "L-POV" : "R-POV", 6, h - 6);
+
+    // Draw subtle motion path guide for J and Z
+    if (sign.motion === "J") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 42, 133, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.36, h * 0.24);
+      ctx.lineTo(w * 0.36, h * 0.46);
+      ctx.quadraticCurveTo(w * 0.36, h * 0.56, w * 0.22, h * 0.48);
+      ctx.stroke();
+      ctx.restore();
+    } else if (sign.motion === "Z") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 42, 133, 0.75)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.36, h * 0.18);
+      ctx.lineTo(w * 0.62, h * 0.18);
+      ctx.lineTo(w * 0.36, h * 0.38);
+      ctx.lineTo(w * 0.62, h * 0.38);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function renderSignGuide(container, sign) {
-    if (animId) cancelAnimationFrame(animId);
-    activeSign = sign;
     container.innerHTML = "";
 
     const isBoth = sign.hand === "Both";
@@ -120,10 +235,26 @@
     container.appendChild(canvas);
 
     const ctx = canvas.getContext("2d");
+    const hasMotion = Boolean(sign.motion);
+
+    if (!hasMotion) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (isBoth) {
+        ctx.save();
+        drawArticulatedHand(ctx, 110, 120, sign.leftTarget, 0, "Left");
+        ctx.translate(110, 0);
+        drawArticulatedHand(ctx, 110, 120, sign.rightTarget, 0, "Right");
+        ctx.restore();
+      } else {
+        drawArticulatedHand(ctx, 120, 120, sign, 0, sign.hand || "Right");
+      }
+      return;
+    }
+
     const start = performance.now();
 
     function loop(now) {
-      if (activeSign !== sign) return;
+      if (!canvas.isConnected) return;
       const t = ((now - start) / 2400) % 1;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
